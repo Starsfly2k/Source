@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!--
+    Suite chỉ chạy group "smoke" của tầng Servlet.
+    Cách chạy:  mvn test -Ptestng -Dtestng.suite=testng-smoke.xml
+    (hoặc:      mvn test -Ptestng -Dgroups=smoke)
+-->
+<suite name="CourseHubMiniSmokeSuite" verbose="1">
+    <test name="ServletSmokeTests">
+        <groups>
+            <run>
+                <include name="smoke"/>
+            </run>
+        </groups>
+        <packages>
+            <package name="com.demo.testng"/>
+        </packages>
+    </test>
+</suite>

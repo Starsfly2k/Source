@@ -1,0 +1,6 @@
+id,code,name,tuition,slots,level
+1,CS-001,Java 17 & Spring Boot,2500000,30,Intermediate
+2,CS-002,Kiểm thử Tự động với Selenium,1800000,25,Beginner
+3,CS-003,JUnit 5 & Mockito Thực chiến,1500000,20,Beginner
+4,CS-004,CI/CD GitHub Actions cho QA,2200000,15,Advanced
+5,CS-005,AI-Assisted Testing Masterclass,3000000,0,Advanced

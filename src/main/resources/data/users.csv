@@ -1,0 +1,4 @@
+id,username,email,password,role,active
+1,admin,admin@coursehub.local,Admin123,ADMIN,true
+2,staff,staff@coursehub.local,Staff123,USER,true
+3,locked,locked@coursehub.local,Locked123,USER,false

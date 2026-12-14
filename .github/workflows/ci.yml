@@ -1,0 +1,119 @@
+name: CI - Course Hub Mini (SOF309)
+
+# Tự động chạy khi push / pull_request, và cho phép bấm chạy tay (workflow_dispatch).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Lưu ý: đề bài cố ý có 3 lỗi (seeded bugs) nên một số test sẽ FAIL đúng theo BUSINESS_RULES.md.
+# Các bước chạy test dùng "continue-on-error" để mọi bộ test đều được chạy và báo cáo luôn được upload;
+# kết quả Pass/Fail chi tiết xem ở phần Summary của từng job và trong Artifacts.
+
+jobs:
+  junit:
+    name: JUnit 5 (Service)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Run JUnit 5 tests
+        id: test
+        continue-on-error: true
+        run: mvn -B test -Pjunit
+      - name: Tóm tắt kết quả
+        if: always()
+        run: |
+          echo "### JUnit 5" >> "$GITHUB_STEP_SUMMARY"
+          grep -h "Tests run:" target/surefire-reports/*.txt 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || echo "Không có báo cáo" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Surefire reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+
+  testng:
+    name: TestNG (Servlet + smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Run TestNG (toàn bộ testng.xml)
+        continue-on-error: true
+        run: mvn -B test -Ptestng
+      - name: Lưu báo cáo toàn bộ
+        if: always()
+        run: |
+          mkdir -p reports/testng-all reports/testng-smoke
+          cp -r target/surefire-reports/. reports/testng-all/ 2>/dev/null || true
+      - name: Run TestNG group smoke
+        continue-on-error: true
+        run: mvn -B test -Ptestng -Dgroups=smoke
+      - name: Lưu báo cáo smoke
+        if: always()
+        run: cp -r target/surefire-reports/. reports/testng-smoke/ 2>/dev/null || true
+      - name: Tóm tắt kết quả
+        if: always()
+        run: |
+          echo "### TestNG" >> "$GITHUB_STEP_SUMMARY"
+          for d in testng-all testng-smoke; do
+            echo "**$d**" >> "$GITHUB_STEP_SUMMARY"
+            grep -h "Tests run:" reports/$d/*.txt 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || echo "Không có báo cáo" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Upload TestNG reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testng-reports
+          path: reports/
+          if-no-files-found: warn
+
+  selenium:
+    name: Selenium E2E (POM, headless Chrome)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build
+        run: mvn -B -q compile
+      - name: Khởi chạy AppServer ở chế độ nền
+        run: |
+          nohup mvn -B -q exec:java > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -s -o /dev/null http://localhost:8080/login; then echo "AppServer đã sẵn sàng"; exit 0; fi
+            sleep 2
+          done
+          echo "AppServer không khởi động được"; cat server.log; exit 1
+      - name: Run Selenium tests (Chrome --headless=new)
+        continue-on-error: true
+        run: mvn -B test -Pselenium -DbaseUrl=http://localhost:8080
+      - name: Tóm tắt kết quả
+        if: always()
+        run: |
+          echo "### Selenium" >> "$GITHUB_STEP_SUMMARY"
+          grep -h "Tests run:" target/surefire-reports/*.txt 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || echo "Không có báo cáo" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Selenium reports + screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-reports
+          path: |
+            target/surefire-reports/
+            target/extent-reports/
+            target/screenshots/
+            server.log
+          if-no-files-found: warn
